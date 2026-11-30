@@ -4,3 +4,4 @@ desktop.ini
 *.tmp
 work/gh_auth.log
 work/.gh_token
+work/.gitcred
