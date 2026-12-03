@@ -623,6 +623,7 @@ function home() {
   let h = '<div class="wrap"><header class="top"><h1>📚 北森题库</h1>' +
     '<div class="uchip" id="uchip"><div class="av">' + esc(state.user.slice(0, 1)) + '</div><span>' + esc(state.user) + '</span></div></header>';
 
+  h += '<a class="btn block" href="./photo.html">拍照搜题</a>';
   h += '<div class="stat">' +
     '<div><b>' + all.done + '</b><span>已刷</span></div>' +
     '<div><b style="color:var(--ok)">' + all.ok + '</b><span>答对</span></div>' +
