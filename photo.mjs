@@ -1,11 +1,17 @@
 import {buildIndex, findMatches, photoLetter} from './match.mjs';
-import {photoSamples, rankImages} from './visual-match.mjs?v=2';
+import {photoSamples, rankImages} from './visual-match.mjs?v=3';
 const el = id => document.getElementById(id);
 const canvas = el('canvas');
 const ctx = canvas.getContext('2d');
 let source, crop, start, bank, worker;
 let generation = 0;
 let visualIndex, searchVersion = 0;
+function clearSearch() {
+  searchVersion++;
+  el('results').replaceChildren();
+  el('status').textContent = '';
+}
+el('category').onchange = clearSearch;
 
 function draw() {
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -21,6 +27,7 @@ function point(event) {
     Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * canvas.height / rect.height))];
 }
 canvas.onpointerdown = event => {
+  clearSearch();
   start = point(event);
   canvas.setPointerCapture(event.pointerId);
 };
@@ -35,7 +42,7 @@ canvas.onpointercancel = canvas.onpointerup = () => {
   if (crop && Math.min(crop.width, crop.height) < 8) crop = null;
   draw();
 };
-el('reset').onclick = () => { crop = null; draw(); };
+el('reset').onclick = () => { clearSearch(); crop = null; draw(); };
 async function selectImage(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -139,7 +146,14 @@ el('visual').onclick = async () => {
     visualIndex ??= jsonFile('./image-index.json?v=2').catch(error => { visualIndex = null; throw error; });
     const [records, questions] = await Promise.all([visualIndex, loadBank()]);
     if (ticket !== searchVersion) return;
-    const matches = rankImages(photoSamples(gray, small.width, small.height), records);
+    const allowed = new Set(questions.filter(({q}) => q.section === el('category').value).map(({q}) => q.id));
+    const scoped = records.map(([file, ids, ...features]) =>
+      [file, ids.filter(id => allowed.has(id)), ...features]).filter(record => record[1].length);
+    const matches = rankImages(photoSamples(gray, small.width, small.height), scoped);
+    const preview = add(results, 'figure', '');
+    add(preview, 'figcaption', '本次比对区域 · ' + el('category').value);
+    small.style.maxHeight = '110px';
+    preview.append(small);
     el('status').textContent = matches.length ? '请选择与照片一致的原图，核对后查看答案。' : '未找到相近题图，请重新框选或改用文字搜索。';
     const grid = add(results, 'div', '');
     grid.className = 'candidates';

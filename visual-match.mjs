@@ -89,14 +89,20 @@ export function rankImages(samples, records) {
     for (const sample of samples) {
       const ratio = Math.abs(Math.log(sample.aspect/aspect));
       if (ratio > 0.75) continue;
-      let dot = 0, norm = 0, refNorm = 0;
+      let dot = 0, norm = 0, refNorm = 0, sumA = 0, sumB = 0;
       for (let i = 0; i < ref.length; i++) {
         const a = sample.bins[i], b = ref[i];
         dot += a*b;
         norm += a*a;
         refNorm += b*b;
+        sumA += a;
+        sumB += b;
       }
-      const score = dot / (Math.sqrt(norm*refNorm) || 1) * Math.exp(-0.45 * ratio);
+      // Remove mean ink density so dark backgrounds cannot dominate a match.
+      const n = ref.length;
+      const variance = (norm - sumA*sumA/n) * (refNorm - sumB*sumB/n);
+      if (variance <= 0) continue;
+      const score = (dot - sumA*sumB/n) / Math.sqrt(variance) * Math.exp(-0.45 * ratio);
       best = Math.max(best,score);
     }
     return {file, ids, score:best};
