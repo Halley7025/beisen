@@ -11,7 +11,7 @@ entries = {}
 for q in questions:
     files = q["stem_imgs"]
     # A photo can contain the options panel even when it omits the stem.
-    files = [*files, *q.get("opt_imgs", [])]
+    files = [*files, *q.get("opt_imgs", []), *q.get("opt_split", [])]
     for name in files:
         entries.setdefault(name, set()).add(q["id"])
 

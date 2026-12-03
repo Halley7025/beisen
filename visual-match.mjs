@@ -78,6 +78,37 @@ export function photoSamples(gray, width, height) {
       }
     }
   }
+  // Option cards can be displayed in two columns even when the source bank
+  // stores a vertical strip. Extract ink clusters in each column separately.
+  for (const cutoff of [90, 175]) {
+    for (const side of [0, 1]) {
+      const x0 = Math.floor(width * side / 2), x1 = Math.floor(width * (side+1) / 2);
+      let top = -1, last = -1, left = x1, right = x0;
+      function finish() {
+        const w = right-left+1, h = last-top+1;
+        if (top < 0 || w < 12 || h < Math.max(16,height*.045)) return;
+        const pixels = new Uint8Array(w*h);
+        for (let y=0; y<h; y++) {
+          for (let x=0; x<w; x++) pixels[y*w+x] = gray[(top+y)*width+left+x] < cutoff ? 0 : 255;
+        }
+        samples.push(signature(pixels,w,h));
+      }
+      for (let y=0; y<height; y++) {
+        let min=x1, max=x0, count=0;
+        for (let x=x0; x<x1; x++) {
+          if (gray[y*width+x] >= cutoff) continue;
+          min=Math.min(min,x); max=x; count++;
+        }
+        if (count < 3) continue;
+        if (top<0 || y-last > Math.max(4,height*.018)) {
+          finish();
+          top=y; left=x1; right=x0;
+        }
+        last=y; left=Math.min(left,min); right=Math.max(right,max);
+      }
+      finish();
+    }
+  }
   return samples.filter(Boolean);
 }
 

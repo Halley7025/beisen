@@ -1,5 +1,5 @@
 import {buildIndex, findMatches, photoLetter} from './match.mjs';
-import {photoSamples, rankImages} from './visual-match.mjs?v=3';
+import {photoSamples, rankImages} from './visual-match.mjs?v=4';
 const el = id => document.getElementById(id);
 const canvas = el('canvas');
 const ctx = canvas.getContext('2d');
@@ -143,7 +143,7 @@ el('visual').onclick = async () => {
     const rgba = context.getImageData(0, 0, small.width, small.height).data;
     const gray = new Uint8ClampedArray(small.width * small.height);
     for (let i = 0; i < gray.length; i++) gray[i] = .299*rgba[4*i] + .587*rgba[4*i+1] + .114*rgba[4*i+2];
-    visualIndex ??= jsonFile('./image-index.json?v=2').catch(error => { visualIndex = null; throw error; });
+    visualIndex ??= jsonFile('./image-index.json?v=4').catch(error => { visualIndex = null; throw error; });
     const [records, questions] = await Promise.all([visualIndex, loadBank()]);
     if (ticket !== searchVersion) return;
     const allowed = new Set(questions.filter(({q}) => q.section === el('category').value).map(({q}) => q.id));
@@ -161,6 +161,7 @@ el('visual').onclick = async () => {
     for (const [i, match] of matches.entries()) {
       const button = add(grid, 'button', '候选 ' + (i+1));
       showImage(button, match.file, '候选原图 ' + (i+1));
+      if (match.file.startsWith('opt/')) add(button, 'small', '匹配到选项图，点开看答案');
       button.onclick = () => {
         selected.replaceChildren();
         if (match.ids.length > 1) add(selected, 'p', '这些小题共用该图，请按问句选择。');
