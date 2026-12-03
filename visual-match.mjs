@@ -35,7 +35,53 @@ export function signature(data, width, height) {
 
 // A whole-question photo often has a heading, diagram and options separated
 // by blank rows. Compare plausible contiguous bands as well as the full crop.
+function screenMask(gray, width, height) {
+  // Smooth fine screen stripes before estimating the ink/background split.
+  const smooth = new Uint8Array(gray.length);
+  const histogram = new Uint32Array(256);
+  let total = 0;
+  for (let y=0; y<height; y++) {
+    for (let x=0; x<width; x++) {
+      const i=y*width+x;
+      const v=Math.round((4*gray[i]+gray[y*width+Math.max(0,x-1)]+
+        gray[y*width+Math.min(width-1,x+1)]+gray[Math.max(0,y-1)*width+x]+
+        gray[Math.min(height-1,y+1)*width+x])/8);
+      smooth[i]=v;
+      histogram[v]++;
+      total+=v;
+    }
+  }
+  let count=0, sum=0, best=0, cutoff=0;
+  for (let v=0; v<255; v++) {
+    count+=histogram[v];
+    sum+=v*histogram[v];
+    const rest=gray.length-count;
+    if (!count || !rest) continue;
+    const delta=sum/count-(total-sum)/rest;
+    const score=count*rest*delta*delta;
+    if (score>best) { best=score; cutoff=v; }
+  }
+  return smooth.map(value => value<=cutoff ? 0 : 255);
+}
+
 export function photoSamples(gray, width, height) {
+  const samples = regionSamples(gray,width,height);
+  samples.push(...regionSamples(screenMask(gray,width,height),width,height));
+  if (Math.max(width,height)>440) {
+    const w=Math.floor(width/2), h=Math.floor(height/2);
+    const reduced=new Uint8ClampedArray(w*h);
+    for (let y=0; y<h; y++) {
+      for (let x=0; x<w; x++) {
+        const i=2*y*width+2*x;
+        reduced[y*w+x]=(gray[i]+gray[i+1]+gray[i+width]+gray[i+width+1])/4;
+      }
+    }
+    if (w && h) samples.push(...regionSamples(screenMask(reduced,w,h),w,h));
+  }
+  return samples;
+}
+
+function regionSamples(gray, width, height) {
   const corrected = new Uint8ClampedArray(gray.length);
   const tile = 32;
   for (let y = 0; y < height; y += tile) {

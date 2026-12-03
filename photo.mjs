@@ -1,5 +1,5 @@
 import {buildIndex, findMatches, photoLetter} from './match.mjs';
-import {photoSamples, rankImages} from './visual-match.mjs?v=4';
+import {photoSamples, rankImages} from './visual-match.mjs?v=5';
 const el = id => document.getElementById(id);
 const canvas = el('canvas');
 const ctx = canvas.getContext('2d');
