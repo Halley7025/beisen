@@ -5,6 +5,7 @@
 > 本仓库为个人学习用途的资料整理与工具实现。题库内容版权归原机构所有，请勿用于商业用途或二次传播。
 
 **在线使用**：https://huihuihai.github.io/beisen-tiku/
+**拍照版**：https://halley7025.github.io/beisen/
 
 ## 功能
 
