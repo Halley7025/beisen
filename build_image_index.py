@@ -10,8 +10,8 @@ questions = json.loads((ROOT / "questions.json").read_text(encoding="utf-8"))
 entries = {}
 for q in questions:
     files = q["stem_imgs"]
-    if q.get("opt_split") and len(files) > 1:
-        files = files[:-1]  # Final panel is the combined options image.
+    # A photo can contain the options panel even when it omits the stem.
+    files = [*files, *q.get("opt_imgs", [])]
     for name in files:
         entries.setdefault(name, set()).add(q["id"])
 

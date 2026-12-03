@@ -1,5 +1,5 @@
 import {buildIndex, findMatches, photoLetter} from './match.mjs';
-import {signature, rankImages} from './visual-match.mjs';
+import {photoSamples, rankImages} from './visual-match.mjs?v=2';
 const el = id => document.getElementById(id);
 const canvas = el('canvas');
 const ctx = canvas.getContext('2d');
@@ -125,7 +125,7 @@ el('visual').onclick = async () => {
   try {
     const area = crop || {left:0, top:0, width:canvas.width, height:canvas.height};
     const small = document.createElement('canvas');
-    const scale = Math.min(1, 384 / Math.max(area.width, area.height));
+    const scale = Math.min(1, 800 / Math.max(area.width, area.height));
     small.width = Math.max(1, Math.round(area.width * scale));
     small.height = Math.max(1, Math.round(area.height * scale));
     const context = small.getContext('2d');
@@ -136,10 +136,10 @@ el('visual').onclick = async () => {
     const rgba = context.getImageData(0, 0, small.width, small.height).data;
     const gray = new Uint8ClampedArray(small.width * small.height);
     for (let i = 0; i < gray.length; i++) gray[i] = .299*rgba[4*i] + .587*rgba[4*i+1] + .114*rgba[4*i+2];
-    visualIndex ??= jsonFile('./image-index.json').catch(error => { visualIndex = null; throw error; });
+    visualIndex ??= jsonFile('./image-index.json?v=2').catch(error => { visualIndex = null; throw error; });
     const [records, questions] = await Promise.all([visualIndex, loadBank()]);
     if (ticket !== searchVersion) return;
-    const matches = rankImages(signature(gray, small.width, small.height), records);
+    const matches = rankImages(photoSamples(gray, small.width, small.height), records);
     el('status').textContent = matches.length ? '请选择与照片一致的原图，核对后查看答案。' : '未找到相近题图，请重新框选或改用文字搜索。';
     const grid = add(results, 'div', '');
     grid.className = 'candidates';

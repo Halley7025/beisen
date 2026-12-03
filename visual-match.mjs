@@ -33,19 +33,79 @@ export function signature(data, width, height) {
   return {bins, aspect:w/h};
 }
 
-export function rankImages(sample, records) {
-  if (!sample) return [];
-  return records.map(([file, ids, aspect, encoded]) => {
-    const ref = atob(encoded);
-    let dot = 0, norm = 0, refNorm = 0;
-    for (let i = 0; i < ref.length; i++) {
-      const a = sample.bins[i], b = ref.charCodeAt(i);
-      dot += a*b;
-      norm += a*a;
-      refNorm += b*b;
+// A whole-question photo often has a heading, diagram and options separated
+// by blank rows. Compare plausible contiguous bands as well as the full crop.
+export function photoSamples(gray, width, height) {
+  const corrected = new Uint8ClampedArray(gray.length);
+  const tile = 32;
+  for (let y = 0; y < height; y += tile) {
+    for (let x = 0; x < width; x += tile) {
+      const endX = Math.min(width,x+tile), endY = Math.min(height,y+tile);
+      let white = 0;
+      for (let row=y; row<endY; row++) {
+        for (let col=x; col<endX; col++) white = Math.max(white,gray[row*width+col]);
+      }
+      for (let row=y; row<endY; row++) {
+        for (let col=x; col<endX; col++) {
+          const i=row*width+col;
+          corrected[i] = white < 60 ? gray[i] : 255*gray[i]/white;
+        }
+      }
     }
-    const score = dot / (Math.sqrt(norm*refNorm) || 1) *
-      Math.exp(-0.45 * Math.abs(Math.log(sample.aspect/aspect)));
-    return {file, ids, score};
-  }).filter(row => row.score >= .67).sort((a,b) => b.score-a.score).slice(0,3);
+  }
+  const bands = [];
+  let first = -1, last = -1;
+  const gap = Math.max(3, Math.round(height*.012));
+  for (let y=0; y<height; y++) {
+    let ink = 0;
+    for (let x=0; x<width; x++) if (corrected[y*width+x]<200) ink++;
+    if (ink < Math.max(2,width*.006)) continue;
+    if (first < 0 || y-last>gap) {
+      if (first>=0) bands.push([first,last]);
+      first=y;
+    }
+    last=y;
+  }
+  if (first>=0) bands.push([first,last]);
+  const samples = [signature(gray,width,height), signature(corrected,width,height)];
+  // Limit work on photographs containing a full page of text.
+  if (bands.length>1 && bands.length<=16) {
+    for (let i=0; i<bands.length; i++) {
+      for (let j=i; j<Math.min(i+3,bands.length); j++) {
+        const top=bands[i][0], bottom=bands[j][1]+1;
+        if (bottom-top<12) continue;
+        samples.push(signature(corrected.subarray(top*width,bottom*width),width,bottom-top));
+      }
+    }
+  }
+  return samples.filter(Boolean);
+}
+
+export function rankImages(samples, records) {
+  if (!samples.length) return [];
+  const ranked = records.map(([file, ids, aspect, encoded]) => {
+    const ref = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+    let best = 0;
+    for (const sample of samples) {
+      const ratio = Math.abs(Math.log(sample.aspect/aspect));
+      if (ratio > 0.75) continue;
+      let dot = 0, norm = 0, refNorm = 0;
+      for (let i = 0; i < ref.length; i++) {
+        const a = sample.bins[i], b = ref[i];
+        dot += a*b;
+        norm += a*a;
+        refNorm += b*b;
+      }
+      const score = dot / (Math.sqrt(norm*refNorm) || 1) * Math.exp(-0.45 * ratio);
+      best = Math.max(best,score);
+    }
+    return {file, ids, score:best};
+  }).filter(row => row.score >= .60).sort((a,b) => b.score-a.score);
+  const seen = new Set();
+  return ranked.filter(row => {
+    const key = row.ids.join(',');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0,3);
 }
